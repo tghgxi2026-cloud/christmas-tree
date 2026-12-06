@@ -77,8 +77,17 @@ function frameTexture(image, caption) {
   if (image) {
     const img = new Image();
     img.crossOrigin = "anonymous";
+    // 加载失败自动重试 3 次（GitHub 在国内偶尔断连）：之前 onerror 是空的，
+    // 失败一次就永远黑着；现在每次重试换个时间戳参数，绕开失败的缓存。
+    let tries = 0;
     img.onload = () => { drawFrame(img); tex.needsUpdate = true; };
-    img.onerror = () => {};
+    img.onerror = () => {
+      tries++;
+      if (tries > 3) return;
+      setTimeout(() => {
+        img.src = image + (image.indexOf("?") >= 0 ? "&" : "?") + "retry=" + tries;
+      }, 1200 * tries);
+    };
     img.src = image;
   }
   return tex;
