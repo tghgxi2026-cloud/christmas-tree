@@ -166,7 +166,11 @@ function spiralTreePoint(i, total) {
 /* ============================================================
    三、发光粒子系统（GPU 插值，丝滑）
    ============================================================ */
-const PARTICLE_COUNT = 28000;
+/* 性能自适应：手机/微信内置浏览器上降粒子数、降像素比、关抗锯齿，防卡顿 */
+const IS_MOBILE = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 768;
+const DPR_CAP = IS_MOBILE ? 1.5 : 2;
+const dprCap = () => Math.min(window.devicePixelRatio || 1, DPR_CAP);
+const PARTICLE_COUNT = IS_MOBILE ? 12000 : 28000;
 
 const VERT = `
   attribute vec3 aTree;
@@ -259,7 +263,7 @@ function buildTreeParticles() {
   treeUniforms = {
     uSpread: { value: 0 },
     uTime: { value: 0 },
-    uDpr: { value: Math.min(window.devicePixelRatio || 1, 2) },
+    uDpr: { value: dprCap() },
     uFade: { value: 1 },
   };
   const mat = new THREE.ShaderMaterial({
@@ -562,8 +566,8 @@ export function bootScene() {
   booted = true;
 
   const canvas = document.getElementById("scene-canvas");
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE, alpha: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(dprCap());
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -603,7 +607,7 @@ export function bootScene() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight, false);
-    if (treeUniforms) treeUniforms.uDpr.value = Math.min(window.devicePixelRatio || 1, 2);
+    if (treeUniforms) treeUniforms.uDpr.value = dprCap();
   });
 
   animate();
