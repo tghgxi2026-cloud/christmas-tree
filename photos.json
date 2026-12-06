@@ -1,0 +1,7 @@
+{
+  "photos": [
+    { "url": "./photos/photo-01.jpg", "name": "蓝天白云" },
+    { "url": "./photos/photo-02.jpg", "name": "我爱会泽" },
+    { "url": "./photos/photo-03.jpg", "name": "阳光穿云" }
+  ]
+}

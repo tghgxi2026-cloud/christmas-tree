@@ -1078,17 +1078,28 @@ els.textAdd.addEventListener("click", () => {
    ============================================================ */
 function hideIntro() { els.intro.classList.add("is-leaving"); }
 
-// 自动把项目根目录里的图片挂到树上（服务器 /api/photos 扫描）。
+// 自动把项目里的照片挂到树上：先读静态清单 photos.json（GitHub Pages 可用），
+// 再试服务器 /api/photos 扫描（本地 node server 可用）。
 // 只加载一次；用 url 去重，避免和用户通过面板上传的同名图重复。
 let localPhotosLoaded = false;
 async function loadLocalPhotos() {
   if (localPhotosLoaded) return;
   localPhotosLoaded = true;
   try {
-    const res = await fetch("./api/photos");
-    if (!res.ok) return;
-    const data = await res.json();
-    const list = Array.isArray(data.photos) ? data.photos : [];
+    let list = [];
+    try {
+      const res = await fetch("./photos.json");
+      if (res.ok) {
+        const data = await res.json();
+        list = Array.isArray(data.photos) ? data.photos : [];
+      }
+    } catch (e) { /* 无静态清单就走服务器扫描 */ }
+    if (!list.length) {
+      const res = await fetch("./api/photos");
+      if (!res.ok) return;
+      const data = await res.json();
+      list = Array.isArray(data.photos) ? data.photos : [];
+    }
     if (!list.length) return;
     const existing = new Set(photos.map(p => p.src));
     let added = 0;
