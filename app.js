@@ -1,7 +1,7 @@
 // ============================================================
 // app.js — MediaPipe 手势识别 + 全部 UI 交互
 // ============================================================
-import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto, setManualSpread } from "./main.js";
+import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto, setManualSpread, setOrbitEnabled, dollyCamera } from "./main.js";
 import { HandLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
 import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
@@ -1169,6 +1169,8 @@ if (els.welcomeClose) els.welcomeClose.addEventListener("click", dismissWelcome)
 function enterExperience(withCamera) {
   hideIntro();
   bootScene();
+  isRoam = !withCamera;
+  setOrbitEnabled(withCamera); // 漫游模式关掉自带的拖拽/缩放，改用下面的自定义触摸手势
   loadLocalPhotos();          // 根目录图片自动上树（无需手动删默认图/上传）
   root.classList.toggle("is-live", withCamera);
   els.cameraPanel.classList.toggle("is-visible", withCamera);
@@ -1217,7 +1219,7 @@ async function startCamera() {
 els.startCamera.addEventListener("click", startCamera);
 els.startDemo.addEventListener("click", () => {
   enterExperience(false);
-  showToast("漫游模式 · 拖拽旋转，滚轮缩放，也可上传照片", 4200);
+  showToast("漫游模式 · 单指左右划旋转，双指张开散开、合拢聚回，滚轮缩放", 4200);
 });
 
 els.cameraToggle.addEventListener("click", () => {
@@ -1250,13 +1252,77 @@ els.cinemaBtn.addEventListener("click", () => {
 els.cinemaExit.addEventListener("click", exitCinema);
 
 // 漫游模式散开/聚拢：没有摄像头时点按钮也能让粒子散开，再点聚回来
+let isRoam = false;
 let spreadOn = false;
+function syncSpreadBtn() {
+  if (els.spreadBtnLabel) els.spreadBtnLabel.textContent = spreadOn ? "聚拢" : "散开";
+  if (els.spreadBtn) els.spreadBtn.classList.toggle("is-active", spreadOn);
+}
 if (els.spreadBtn) els.spreadBtn.addEventListener("click", () => {
   spreadOn = !spreadOn;
-  setManualSpread(spreadOn ? 1 : 0);
-  if (els.spreadBtnLabel) els.spreadBtnLabel.textContent = spreadOn ? "聚拢" : "散开";
-  els.spreadBtn.classList.toggle("is-active", spreadOn);
+  pinchOpenness = spreadOn ? 1 : 0;
+  setManualSpread(pinchOpenness);
+  syncSpreadBtn();
 });
+
+// 漫游模式触摸手势：单指左右划旋转，双指张开散开、合拢聚回
+// （只在漫游模式生效；摄像头模式下手势优先）
+const sceneCanvas = $("scene-canvas");
+const roamPointers = new Map();
+let pinchPrevDist = 0;
+let pinchOpenness = 0;
+let spinStopTimer = null;
+if (sceneCanvas) {
+  sceneCanvas.addEventListener("pointerdown", (e) => {
+    if (!isRoam) return;
+    roamPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (roamPointers.size === 2) {
+      const [a, b] = [...roamPointers.values()];
+      pinchPrevDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  sceneCanvas.addEventListener("pointermove", (e) => {
+    if (!isRoam || !roamPointers.has(e.pointerId)) return;
+    const prev = roamPointers.get(e.pointerId);
+    const dx = e.clientX - prev.x;
+    roamPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (roamPointers.size === 1) {
+      // 单指左右划：转树；停下 90ms 没动就停转
+      gesture.spin = Math.max(-2.5, Math.min(2.5, dx * 0.1));
+      clearTimeout(spinStopTimer);
+      spinStopTimer = setTimeout(() => { gesture.spin = 0; }, 90);
+    } else if (roamPointers.size === 2) {
+      // 双指张开散开、合拢聚回
+      const [a, b] = [...roamPointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchPrevDist > 0) {
+        pinchOpenness = Math.max(0, Math.min(1, pinchOpenness + (d - pinchPrevDist) * 0.006));
+        setManualSpread(pinchOpenness);
+      }
+      pinchPrevDist = d;
+    }
+  });
+  const roamPointerEnd = (e) => {
+    if (!roamPointers.has(e.pointerId)) return;
+    roamPointers.delete(e.pointerId);
+    if (roamPointers.size === 0) {
+      clearTimeout(spinStopTimer);
+      gesture.spin = 0;
+      spreadOn = pinchOpenness > 0.5;
+      syncSpreadBtn();
+      pinchPrevDist = 0;
+    } else if (roamPointers.size === 1) {
+      pinchPrevDist = 0;
+    }
+  };
+  sceneCanvas.addEventListener("pointerup", roamPointerEnd);
+  sceneCanvas.addEventListener("pointercancel", roamPointerEnd);
+  sceneCanvas.addEventListener("wheel", (e) => {
+    if (!isRoam) return;
+    e.preventDefault();
+    dollyCamera(e.deltaY > 0 ? 1.08 : 0.92);
+  }, { passive: false });
+}
 
 els.fullscreen.addEventListener("click", async () => {
   try {

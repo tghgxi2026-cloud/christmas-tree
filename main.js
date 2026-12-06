@@ -489,6 +489,21 @@ export function pulsePhoto(id) {
 let spreadCur = 0;
 let manualSpread = null; // 手动散开/聚拢（无摄像头漫游时用按钮控制）；有手出现时手势优先
 export function setManualSpread(v) { manualSpread = v; }
+
+// 漫游模式：接管 OrbitControls 的触摸，避免和自定义手势打架
+export function setOrbitEnabled(enabled) {
+  if (!controls) return;
+  controls.enableRotate = enabled;
+  controls.enableZoom = enabled;
+}
+// 滚轮缩放（漫游模式下 OrbitControls 缩放已关，由 app.js 的 wheel 监听调用）
+export function dollyCamera(factor) {
+  if (!camera || !controls) return;
+  const off = new THREE.Vector3().subVectors(camera.position, controls.target);
+  const len = THREE.MathUtils.clamp(off.length() * factor, controls.minDistance, controls.maxDistance);
+  off.setLength(len);
+  camera.position.copy(controls.target).add(off);
+}
 let scaleCur = 1;
 let spinCur = 0;   // 手掌旋转驱动的角速度
 let fadeCur = 1;   // 整体淡出：1=完整显示，≈0=隐去（OK文案时）
