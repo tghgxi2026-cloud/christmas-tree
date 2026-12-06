@@ -1303,7 +1303,7 @@ if (sceneCanvas) {
       if (dt > 0 && dt < 200) {
         const vel = (dx / dt) * 1000; // px/s
         spinVel = spinVel * 0.6 + vel * 0.4;
-        gesture.spin = Math.max(-4, Math.min(4, spinVel * 0.0035));
+        gesture.spin = Math.max(-7, Math.min(7, spinVel * 0.007));
       }
       lastSwipeX = e.clientX;
       lastSwipeT = now;
