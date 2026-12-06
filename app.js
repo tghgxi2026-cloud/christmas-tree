@@ -1,7 +1,7 @@
 // ============================================================
 // app.js — MediaPipe 手势识别 + 全部 UI 交互
 // ============================================================
-import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto, setManualSpread, setOrbitEnabled, dollyCamera } from "./main.js";
+import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto, setManualSpread, setOrbitEnabled, dollyCamera, tiltCamera } from "./main.js";
 import { HandLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
 import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
@@ -1219,7 +1219,7 @@ async function startCamera() {
 els.startCamera.addEventListener("click", startCamera);
 els.startDemo.addEventListener("click", () => {
   enterExperience(false);
-  showToast("漫游模式 · 单指左右划旋转，双指张开散开、合拢聚回，滚轮缩放", 4200);
+  showToast("漫游模式 · 单指划动自由旋转，双指张开散开、合拢聚回，滚轮缩放", 4200);
 });
 
 els.cameraToggle.addEventListener("click", () => {
@@ -1295,15 +1295,17 @@ if (sceneCanvas) {
     if (!isRoam || !roamPointers.has(e.pointerId)) return;
     const prev = roamPointers.get(e.pointerId);
     const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
     roamPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (roamPointers.size === 1) {
-      // 单指左右划：转速跟手指划的速度走，划得快转得快
+      // 单指左右划：转树，转速跟手指速度走；上下划：俯仰
+      tiltCamera(dy * 0.004);
       const now = performance.now();
       const dt = now - lastSwipeT;
       if (dt > 0 && dt < 200) {
         const vel = (dx / dt) * 1000; // px/s
-        spinVel = spinVel * 0.6 + vel * 0.4;
-        gesture.spin = Math.max(-7, Math.min(7, spinVel * 0.007));
+        spinVel = spinVel * 0.5 + vel * 0.5;
+        gesture.spin = Math.max(-10, Math.min(10, spinVel * 0.012));
       }
       lastSwipeX = e.clientX;
       lastSwipeT = now;

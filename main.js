@@ -496,6 +496,15 @@ export function setOrbitEnabled(enabled) {
   controls.enableRotate = enabled;
   controls.enableZoom = enabled;
 }
+// 上下俯仰（漫游模式自由旋转用；直接改相机极角，树本身不歪）
+export function tiltCamera(dPhi) {
+  if (!camera || !controls) return;
+  const off = new THREE.Vector3().subVectors(camera.position, controls.target);
+  const sph = new THREE.Spherical().setFromVector3(off);
+  sph.phi = THREE.MathUtils.clamp(sph.phi + dPhi, 0.35, 1.45);
+  off.setFromSpherical(sph);
+  camera.position.copy(controls.target).add(off);
+}
 // 滚轮缩放（漫游模式下 OrbitControls 缩放已关，由 app.js 的 wheel 监听调用）
 export function dollyCamera(factor) {
   if (!camera || !controls) return;
