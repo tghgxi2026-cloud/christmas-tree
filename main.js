@@ -487,6 +487,8 @@ export function pulsePhoto(id) {
    五、主循环
    ============================================================ */
 let spreadCur = 0;
+let manualSpread = null; // 手动散开/聚拢（无摄像头漫游时用按钮控制）；有手出现时手势优先
+export function setManualSpread(v) { manualSpread = v; }
 let scaleCur = 1;
 let spinCur = 0;   // 手掌旋转驱动的角速度
 let fadeCur = 1;   // 整体淡出：1=完整显示，≈0=隐去（OK文案时）
@@ -527,6 +529,7 @@ function animate() {
   if (!gesture.handPresent) target = 0;
   if (gesture.pinch) target = Math.max(target, 0.9);   // 捏合：保持散开
   if (gesture.ok) target = 1;                          // OK：粒子彻底四散
+  if (manualSpread != null && !gesture.handPresent) target = manualSpread; // 漫游模式按钮散开/聚拢
   spreadCur += (target - spreadCur) * (1 - Math.exp(-dt * 4.2));
 
   // 整体淡出：OK 文案展示期间粒子几乎隐去，让文案成为绝对主角

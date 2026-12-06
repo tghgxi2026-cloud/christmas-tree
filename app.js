@@ -1,7 +1,7 @@
 // ============================================================
 // app.js — MediaPipe 手势识别 + 全部 UI 交互
 // ============================================================
-import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto } from "./main.js";
+import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto, setManualSpread } from "./main.js";
 import { HandLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
 import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
@@ -67,6 +67,8 @@ const els = {
   wishQuoteEn: $("wish-quote-en"),
   cinemaBtn: $("cinema-btn"),
   cinemaExit: $("cinema-exit"),
+  spreadBtn: $("spread-btn"),
+  spreadBtnLabel: $("spread-btn-label"),
   welcomeCard: $("welcome-card"),
   welcomeClose: $("welcome-close"),
 };
@@ -1240,6 +1242,15 @@ els.cinemaBtn.addEventListener("click", () => {
   if (learnConfig.previewMode) exitCinema(); else enterCinema();
 });
 els.cinemaExit.addEventListener("click", exitCinema);
+
+// 漫游模式散开/聚拢：没有摄像头时点按钮也能让粒子散开，再点聚回来
+let spreadOn = false;
+if (els.spreadBtn) els.spreadBtn.addEventListener("click", () => {
+  spreadOn = !spreadOn;
+  setManualSpread(spreadOn ? 1 : 0);
+  if (els.spreadBtnLabel) els.spreadBtnLabel.textContent = spreadOn ? "聚拢" : "散开";
+  els.spreadBtn.classList.toggle("is-active", spreadOn);
+});
 
 els.fullscreen.addEventListener("click", async () => {
   try {
