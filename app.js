@@ -975,6 +975,12 @@ function closeViewer(silent = false) {
 els.viewerClose.addEventListener("click", () => closeViewer());
 els.viewer.querySelector(".photo-viewer__backdrop").addEventListener("click", () => closeViewer());
 
+// 点树上的照片放大
+bus.on("photo:tapped", (id) => {
+  const rec = photos.find(p => p.id === id);
+  if (rec) openViewer(rec);
+});
+
 /* ============================================================
    八、回忆面板（照片墙）
    ============================================================ */

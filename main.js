@@ -622,6 +622,28 @@ export function bootScene() {
     if (treeUniforms) treeUniforms.uDpr.value = dprCap();
   });
 
+  // 点树上的照片放大：轻点（非拖拽）命中相框时通知 app.js 打开大图
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let tapStart = null;
+  renderer.domElement.addEventListener("pointerdown", (e) => {
+    tapStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+  });
+  renderer.domElement.addEventListener("pointerup", (e) => {
+    if (!tapStart) return;
+    const dx = e.clientX - tapStart.x, dy = e.clientY - tapStart.y;
+    const dt = performance.now() - tapStart.t;
+    tapStart = null;
+    if (Math.hypot(dx, dy) > 8 || dt > 500) return; // 拖拽旋转，不算点按
+    const rect = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(photoObjects.map(o => o.plane), false);
+    if (!hits.length) return;
+    const obj = photoObjects.find(o => o.plane === hits[0].object);
+    if (obj) bus.emit("photo:tapped", obj.id);
+  });
+
   animate();
   bus.emit("scene:ready");
   console.log("✅ 螺旋发光粒子场景就绪");
