@@ -1116,6 +1116,26 @@ async function loadLocalPhotos() {
   }
 }
 
+// 页面一打开就先把清单里的照片预下载好（还不挂上树），
+// 这样用户点进来看树的时候，照片已经在浏览器缓存里了，
+// 相框直接显示照片，不会先黑后亮。预载失败也不影响进场。
+async function preloadLocalPhotos() {
+  try {
+    const res = await fetch("./photos.json");
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data.photos) ? data.photos : [];
+    await Promise.all(list.map(item => new Promise((resolve) => {
+      if (!item.url) return resolve();
+      const im = new Image();
+      im.onload = resolve; im.onerror = resolve;
+      im.src = item.url;
+      setTimeout(resolve, 10000);
+    })));
+  } catch (e) { /* 忽略，进场后 loadLocalPhotos 会再正常加载 */ }
+}
+preloadLocalPhotos();
+
 /* ---- 首次进入引导卡：让新用户一眼学会核心手势 + 找到净屏观赏入口 ---- */
 const WELCOME_SEEN_KEY = "xmas-welcome-seen-v1";
 let welcomeTimer = null;
