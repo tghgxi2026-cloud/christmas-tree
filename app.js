@@ -1272,9 +1272,19 @@ const roamPointers = new Map();
 let pinchPrevDist = 0;
 let pinchOpenness = 0;
 let spinStopTimer = null;
+let spinVel = 0; // 平滑后的划动速度 px/s
+let lastSwipeX = 0;
+let lastSwipeT = 0;
+let flingTimer = null;
 if (sceneCanvas) {
   sceneCanvas.addEventListener("pointerdown", (e) => {
     if (!isRoam) return;
+    clearInterval(flingTimer);
+    flingTimer = null;
+    gesture.spin = 0;
+    spinVel = 0;
+    lastSwipeX = e.clientX;
+    lastSwipeT = performance.now();
     roamPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (roamPointers.size === 2) {
       const [a, b] = [...roamPointers.values()];
@@ -1287,10 +1297,18 @@ if (sceneCanvas) {
     const dx = e.clientX - prev.x;
     roamPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (roamPointers.size === 1) {
-      // 单指左右划：转树；停下 90ms 没动就停转
-      gesture.spin = Math.max(-2.5, Math.min(2.5, dx * 0.1));
+      // 单指左右划：转速跟手指划的速度走，划得快转得快
+      const now = performance.now();
+      const dt = now - lastSwipeT;
+      if (dt > 0 && dt < 200) {
+        const vel = (dx / dt) * 1000; // px/s
+        spinVel = spinVel * 0.6 + vel * 0.4;
+        gesture.spin = Math.max(-4, Math.min(4, spinVel * 0.0035));
+      }
+      lastSwipeX = e.clientX;
+      lastSwipeT = now;
       clearTimeout(spinStopTimer);
-      spinStopTimer = setTimeout(() => { gesture.spin = 0; }, 90);
+      spinStopTimer = setTimeout(() => { gesture.spin = 0; spinVel = 0; }, 90);
     } else if (roamPointers.size === 2) {
       // 双指张开散开、合拢聚回
       const [a, b] = [...roamPointers.values()];
@@ -1307,7 +1325,18 @@ if (sceneCanvas) {
     roamPointers.delete(e.pointerId);
     if (roamPointers.size === 0) {
       clearTimeout(spinStopTimer);
-      gesture.spin = 0;
+      // 松手后带一点惯性，转速慢慢衰减停下
+      clearInterval(flingTimer);
+      flingTimer = setInterval(() => {
+        gesture.spin *= 0.88;
+        spinVel *= 0.88;
+        if (Math.abs(gesture.spin) < 0.05) {
+          gesture.spin = 0;
+          spinVel = 0;
+          clearInterval(flingTimer);
+          flingTimer = null;
+        }
+      }, 50);
       spreadOn = pinchOpenness > 0.5;
       syncSpreadBtn();
       pinchPrevDist = 0;
